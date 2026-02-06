@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import {
   View,
+  Image,
   Text,
   StyleSheet,
   Pressable,
@@ -101,8 +102,13 @@ export default function FixedModeScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#fff" }}>
       <ScrollView contentContainerStyle={styles.screen}>
-        <Text style={styles.title}>Fixed Mode</Text>
-
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Text style={styles.title}>Fixed Mode</Text>
+          <Image
+            source={require("../assets/shuttle1.png")}
+            style={{ width: 25, height: 30, marginVertical: 20 }}
+          />
+        </View>
         <Text style={styles.label}>Number of feeds</Text>
         <AppDropdown
           data={feedDropdownData}

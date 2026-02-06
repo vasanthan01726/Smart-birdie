@@ -7,6 +7,7 @@ import {
   ScrollView,
   Pressable,
   Alert,
+  Image,
 } from "react-native";
 import AppDropdown from "../components/AppDropdown";
 
@@ -39,7 +40,21 @@ export default function RandomScreen() {
   return (
     <View style={styles.container}>
       <ScrollView>
-        <Text style={styles.title}>Random Mode</Text>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 10,
+            marginTop: 50,
+          }}
+        >
+          <Text style={styles.title}>Random Mode</Text>
+          <Image
+            source={require("../assets/shuttle1.png")}
+            style={{ width: 25, height: 30, marginVertical: 20 }}
+          />
+        </View>
         <View
           style={{
             alignItems: "center",
@@ -104,7 +119,6 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: "bold",
     color: "#009999",
-    margin: 50,
     textAlign: "center",
   },
   label: {
