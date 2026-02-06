@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   View,
   Image,
@@ -10,8 +10,9 @@ import {
   Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { MaterialCommunityIcons, Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import AppDropdown from "../components/AppDropdown";
+import { Asset } from "expo-asset";
 
 /* ------------------ CONSTANTS ------------------ */
 
@@ -36,6 +37,10 @@ export default function FixedModeScreen() {
   const screenW = Dimensions.get("window").width;
   const courtW = Math.min(screenW * 0.9, 360);
   const courtH = courtW * 0.95;
+
+  useEffect(() => {
+    Asset.loadAsync(require("../assets/shuttle1.png"));
+  }, []);
 
   /* Shuttle positions (same design, unchanged) */
   const shuttles = useMemo(
@@ -147,10 +152,14 @@ export default function FixedModeScreen() {
                   isRunning && styles.shuttleDisabled,
                 ]}
               >
-                <MaterialCommunityIcons
+                {/* <MaterialCommunityIcons
                   name="badminton"
                   size={20}
                   color={selected ? "#FFFFFF" : "#1B6D78"}
+                /> */}
+                <Image
+                  source={require("../assets/shuttle1.png")}
+                  style={{ width: 20, height: 24 }}
                 />
               </Pressable>
             );
