@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import AppDropdown from "../components/AppDropdown";
 import { Asset } from "expo-asset";
+import { sendCommand } from "../backend/services/bleService";
 
 /* ------------------ CONSTANTS ------------------ */
 
@@ -75,31 +76,32 @@ export default function FixedModeScreen() {
     });
   };
 
-  const handleStart = () => {
+  const handleStart = async () => {
     if (!feeds) {
       Alert.alert("Error", "Please select number of feeds");
       return;
     }
+
     if (selectedZones.length === 0) {
       Alert.alert("Error", "Please select at least one zone");
       return;
     }
 
+    const command = `START:${feeds}:[${selectedZones.join(",")}]`;
+
+    await sendCommand(command);
+
     setIsRunning(true);
 
-    console.log("START", {
-      feeds,
-      zones: selectedZones,
-    });
-
-    Alert.alert("Training Started", "Shuttle feeding started");
+    Alert.alert("Training Started");
   };
 
-  const handleStop = () => {
+  const handleStop = async () => {
+    await sendCommand("STOP");
+
     setIsRunning(false);
 
-    console.log("STOP");
-    Alert.alert("Training Stopped", "Machine stopped");
+    Alert.alert("Training Stopped");
   };
 
   /* ------------------ UI ------------------ */
