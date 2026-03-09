@@ -6,10 +6,12 @@
     "orientation": "portrait",
     "scheme": "mobile",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/logo.png",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.mobile",
+      "bundleIdentifier": "com.anujan.birdiemachine",
+      "icon": "./assets/logo.png",
       "infoPlist": {
         "NSBluetoothAlwaysUsageDescription": "This app needs Bluetooth to connect to and control your smart badminton machine.",
         "NSBluetoothPeripheralUsageDescription": "This app needs Bluetooth to connect to and control your smart badminton machine."
@@ -40,18 +42,6 @@
     },
     "plugins": [
       "expo-router",
-      [
-        "expo-splash-screen",
-        {
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 200,
-          "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
-          "dark": {
-            "backgroundColor": "#000000"
-          }
-        }
-      ],
       [
         "react-native-ble-plx",
         {
