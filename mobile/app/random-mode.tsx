@@ -8,12 +8,40 @@ import {
   Pressable,
   Alert,
   Image,
+  TouchableOpacity,
 } from "react-native";
 import AppDropdown from "../components/AppDropdown";
+import {
+  BleConnectionStatus,
+  connectToBirdieMachine,
+  sendCommand,
+  subscribeBleStatus,
+} from "../backend/services/bleService";
 
 export default function RandomScreen() {
   const [feeds, setFeeds] = useState<number | null>(null);
   const [isRunning, setIsRunning] = useState(false);
+  const [bleStatus, setBleStatus] = useState<BleConnectionStatus>("disconnected");
+  const [toast, setToast] = useState<{
+    type: "info" | "error" | "success";
+    title: string;
+    message?: string;
+  } | null>(null);
+
+  const showToast = (
+    type: "info" | "error" | "success",
+    title: string,
+    message?: string,
+  ) => {
+    setToast({ type, title, message });
+    setTimeout(() => {
+      setToast((current) => (current?.title === title ? null : current));
+    }, 3000);
+  };
+
+  React.useEffect(() => {
+    return subscribeBleStatus((status) => setBleStatus(status));
+  }, []);
 
   const feedOptions = [5, 10, 15, 20, 30, 50];
   const feedDropdownData = feedOptions.map((n) => ({
@@ -21,25 +49,81 @@ export default function RandomScreen() {
     value: n,
   }));
 
-  const handleStart = () => {
+
+
+  const handleStart = async () => {
     if (!feeds) {
-      Alert.alert("Error", "Please select number of feeds");
+      showToast("error", "Missing selection", "Please select number of feeds.");
       return;
     }
-    setIsRunning(true);
-    Alert.alert("Training Started", "Shuttle feeding started");
+
+    try {
+      if (bleStatus !== "connected") {
+        await connectToBirdieMachine();
+      }
+      // Adjust the format here if your firmware expects a different string.
+      await sendCommand(`RANDOM:${feeds}`);
+
+      setIsRunning(true);
+      showToast("success", "Training started", "Your fixed mode session is running.");
+    } catch (e) {
+      showToast(
+        "error",
+        "Bluetooth error",
+        e instanceof Error ? e.message : String(e),
+      );    }
   };
 
-  const handleStop = () => {
-    setIsRunning(false);
-
-    console.log("STOP");
-    Alert.alert("Training Stopped", "Machine stopped");
+  const handleStop = async () => {
+    try {
+      await sendCommand("STOP");
+      setIsRunning(false);
+      showToast("success", "Training stopped");
+    } catch (e) {
+      showToast(
+        "error",
+        "Bluetooth error",
+        e instanceof Error ? e.message : String(e),
+      );    }
   };
 
   return (
     <View style={styles.container}>
       <ScrollView>
+      {toast && (
+          <View
+            style={[
+              styles.toast,
+              toast.type === "error" && styles.toastError,
+              toast.type === "success" && styles.toastSuccess,
+              toast.type === "info" && styles.toastInfo,
+            ]}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
+              <Ionicons
+                name={
+                  toast.type === "error"
+                    ? "alert-circle"
+                    : toast.type === "success"
+                    ? "checkmark-circle"
+                    : "information-circle"
+                }
+                size={22}
+                color="#fff"
+                style={{ marginRight: 8 }}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.toastTitle}>{toast.title}</Text>
+                {toast.message && (
+                  <Text style={styles.toastMessage}>{toast.message}</Text>
+                )}
+              </View>
+            </View>
+            <TouchableOpacity onPress={() => setToast(null)}>
+              <Ionicons name="close" size={20} color="#fff" />
+            </TouchableOpacity>
+          </View>
+        )}
         <View
           style={{
             flexDirection: "row",
@@ -55,6 +139,13 @@ export default function RandomScreen() {
             style={{ width: 25, height: 30, marginVertical: 20 }}
           />
         </View>
+        <Text style={styles.bleStatus}>
+          {bleStatus === "connected"
+            ? "Connected"
+            : bleStatus === "connecting"
+              ? "Connecting..."
+              : "Disconnected"}
+        </Text>
         <View
           style={{
             alignItems: "center",
@@ -147,6 +238,13 @@ const styles = StyleSheet.create({
     color: "#009999",
     marginBottom: 20,
   },
+  bleStatus: {
+    fontSize: 14,
+    color: "#333",
+    textAlign: "center",
+    marginTop: -6,
+    marginBottom: 12,
+  },
   btnRow: {
     flexDirection: "row",
     gap: 16,
@@ -182,5 +280,35 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 20,
     fontWeight: "900",
+  },
+  toast: {
+    width: "90%",
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#333",
+  },
+  toastError: {
+    backgroundColor: "#C62828",
+  },
+  toastSuccess: {
+    backgroundColor: "#2E7D32",
+  },
+  toastInfo: {
+    backgroundColor: "#1565C0",
+  },
+  toastTitle: {
+    color: "#fff",
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  toastMessage: {
+    color: "#f5f5f5",
+    fontSize: 13,
+    marginTop: 2,
   },
 });

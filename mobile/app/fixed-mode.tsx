@@ -7,13 +7,18 @@ import {
   Pressable,
   Dimensions,
   ScrollView,
-  Alert,
+  TouchableOpacity,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import AppDropdown from "../components/AppDropdown";
 import { Asset } from "expo-asset";
-import { sendCommand } from "../backend/services/bleService";
+import {
+  connectToBirdieMachine,
+  subscribeBleStatus,
+  BleConnectionStatus,
+  sendCommand,
+} from "../backend/services/bleService";
 
 /* ------------------ CONSTANTS ------------------ */
 
@@ -34,6 +39,12 @@ export default function FixedModeScreen() {
   const [feeds, setFeeds] = useState<number | null>(null);
   const [selectedZones, setSelectedZones] = useState<ZoneIndex[]>([]);
   const [isRunning, setIsRunning] = useState(false);
+  const [bleStatus, setBleStatus] = useState<BleConnectionStatus>("disconnected");
+  const [toast, setToast] = useState<{
+    type: "info" | "error" | "success";
+    title: string;
+    message?: string;
+  } | null>(null);
 
   const screenW = Dimensions.get("window").width;
   const courtW = Math.min(screenW * 0.9, 360);
@@ -41,6 +52,11 @@ export default function FixedModeScreen() {
 
   useEffect(() => {
     Asset.loadAsync(require("../assets/shuttle1.png"));
+  }, []);
+
+  useEffect(() => {
+    const unsub = subscribeBleStatus((status) => setBleStatus(status));
+    return () => unsub();
   }, []);
 
   /* Shuttle positions (same design, unchanged) */
@@ -61,6 +77,17 @@ export default function FixedModeScreen() {
 
   /* ------------------ LOGIC ------------------ */
 
+  const showToast = (
+    type: "info" | "error" | "success",
+    title: string,
+    message?: string,
+  ) => {
+    setToast({ type, title, message });
+    setTimeout(() => {
+      setToast((current) => (current?.title === title ? null : current));
+    }, 3000);
+  };
+
   const toggleZone = (index: ZoneIndex) => {
     if (isRunning) return;
 
@@ -69,7 +96,7 @@ export default function FixedModeScreen() {
         return prev.filter((z) => z !== index);
       }
       if (prev.length >= 2) {
-        Alert.alert("Limit reached", "You can select a maximum of 2 zones");
+        showToast("info", "Limit reached", "You can select a maximum of 2 zones.");
         return prev;
       }
       return [...prev, index];
@@ -78,30 +105,45 @@ export default function FixedModeScreen() {
 
   const handleStart = async () => {
     if (!feeds) {
-      Alert.alert("Error", "Please select number of feeds");
+      showToast("error", "Missing selection", "Please select number of feeds.");
       return;
     }
 
     if (selectedZones.length === 0) {
-      Alert.alert("Error", "Please select at least one zone");
+      showToast("error", "No zones selected", "Please select at least one zone.");
       return;
     }
 
     const command = `START:${feeds}:[${selectedZones.join(",")}]`;
 
-    await sendCommand(command);
-
-    setIsRunning(true);
-
-    Alert.alert("Training Started");
+    try {
+      if (bleStatus !== "connected") {
+        await connectToBirdieMachine();
+      }
+      await sendCommand(command);
+      setIsRunning(true);
+      showToast("success", "Training started", "Your fixed mode session is running.");
+    } catch (e) {
+      showToast(
+        "error",
+        "Bluetooth error",
+        e instanceof Error ? e.message : String(e),
+      );
+    }
   };
 
   const handleStop = async () => {
-    await sendCommand("STOP");
-
-    setIsRunning(false);
-
-    Alert.alert("Training Stopped");
+    try {
+      await sendCommand("STOP");
+      setIsRunning(false);
+      showToast("success", "Training stopped");
+    } catch (e) {
+      showToast(
+        "error",
+        "Bluetooth error",
+        e instanceof Error ? e.message : String(e),
+      );
+    }
   };
 
   /* ------------------ UI ------------------ */
@@ -109,6 +151,41 @@ export default function FixedModeScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#fff" }}>
       <ScrollView contentContainerStyle={styles.screen}>
+        {toast && (
+          <View
+            style={[
+              styles.toast,
+              toast.type === "error" && styles.toastError,
+              toast.type === "success" && styles.toastSuccess,
+              toast.type === "info" && styles.toastInfo,
+            ]}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
+              <Ionicons
+                name={
+                  toast.type === "error"
+                    ? "alert-circle"
+                    : toast.type === "success"
+                    ? "checkmark-circle"
+                    : "information-circle"
+                }
+                size={22}
+                color="#fff"
+                style={{ marginRight: 8 }}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.toastTitle}>{toast.title}</Text>
+                {toast.message && (
+                  <Text style={styles.toastMessage}>{toast.message}</Text>
+                )}
+              </View>
+            </View>
+            <TouchableOpacity onPress={() => setToast(null)}>
+              <Ionicons name="close" size={20} color="#fff" />
+            </TouchableOpacity>
+          </View>
+        )}
+
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Text style={styles.title}>Fixed Mode</Text>
           <Image
@@ -116,6 +193,13 @@ export default function FixedModeScreen() {
             style={{ width: 25, height: 30, marginVertical: 20 }}
           />
         </View>
+        <Text style={styles.bleStatus}>
+          {bleStatus === "connected"
+            ? "Connected"
+            : bleStatus === "connecting"
+              ? "Connecting..."
+              : "Disconnected"}
+        </Text>
         <Text style={styles.label}>Number of feeds</Text>
         <AppDropdown
           data={feedDropdownData}
@@ -214,6 +298,14 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: "#009999",
     marginBottom: 8,
+  },
+
+  bleStatus: {
+    width: "90%",
+    fontSize: 14,
+    color: "#333",
+    marginTop: -12,
+    marginBottom: 12,
   },
 
   court: {
@@ -328,5 +420,35 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 20,
     fontWeight: "900",
+  },
+  toast: {
+    width: "90%",
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#333",
+  },
+  toastError: {
+    backgroundColor: "#C62828",
+  },
+  toastSuccess: {
+    backgroundColor: "#2E7D32",
+  },
+  toastInfo: {
+    backgroundColor: "#1565C0",
+  },
+  toastTitle: {
+    color: "#fff",
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  toastMessage: {
+    color: "#f5f5f5",
+    fontSize: 13,
+    marginTop: 2,
   },
 });

@@ -1,10 +1,9 @@
-// app/index.tsx - BEST VERSION with Asset Preloading
+// app/index.tsx - splash then Bluetooth connect
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Animated, Image } from "react-native";
 import { router } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { Asset } from "expo-asset";
-import { connectToBirdieMachine } from "../backend/services/bleService";
 
 // Keep splash screen visible while we load assets
 SplashScreen.preventAutoHideAsync();
@@ -51,15 +50,12 @@ export default function LandingScreen() {
   useEffect(() => {
     if (appIsReady) {
       const timer = setTimeout(() => {
-        router.replace("/mode-select");
+        // first screen after splash is Bluetooth connect popup
+        router.replace("/bluetooth");
       }, 6400);
       return () => clearTimeout(timer);
     }
   }, [appIsReady]);
-
-  useEffect(() => {
-    connectToBirdieMachine();
-  }, []);
 
   if (!appIsReady) {
     return null;
@@ -106,3 +102,4 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 });
+
